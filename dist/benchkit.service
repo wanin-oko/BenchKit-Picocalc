@@ -1,0 +1,16 @@
+[Unit]
+Description=BenchKit hardware debugger on the PicoCalc screen
+After=systemd-user-sessions.service network.target
+Conflicts=getty@tty1.service
+
+[Service]
+Environment=HOME=/root
+ExecStart=/usr/local/bin/benchkit
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
