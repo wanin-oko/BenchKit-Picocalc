@@ -1,16 +1,19 @@
 [Unit]
-Description=BenchKit hardware debugger on the PicoCalc screen
-After=systemd-user-sessions.service network.target
-Conflicts=getty@tty1.service
+Description=BenchKit hardware bench tool on tty1
+After=systemd-user-sessions.service
+Conflicts=cruft@tty1.service getty@tty1.service
 
 [Service]
-Environment=HOME=/root
-ExecStart=/usr/local/bin/benchkit
-StandardInput=tty
+Type=simple
+Environment=HOME=/home/root
+ExecStart=/usr/bin/benchkit
+ExecStopPost=-/bin/systemctl --no-block start cruft@tty1.service
+Restart=no
 TTYPath=/dev/tty1
 TTYReset=yes
-Restart=on-failure
-RestartSec=2
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target

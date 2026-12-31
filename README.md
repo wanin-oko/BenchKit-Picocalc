@@ -5,7 +5,7 @@ BenchKit rewritten for a ClockworkPi PicoCalc with a Luckfox Lyra (RK3506G2) ins
 
 ## Feature tour
 
-The screenshots below come from the desktop preview harness in `tools/preview/` (BenchKit 2.5.0). That harness has no hardware attached, so input pins read flat LOW, captures are empty and the IP and battery values are placeholders. On the PicoCalc the same screens show live data from the header pins.
+The screenshots below come from the desktop preview harness in `tools/preview/` (BenchKit 2.5.0). That harness has no hardware attached, so input pins read flat LOW, captures are empty, the battery value is a placeholder and the IP is the Calculinux USB default. On the PicoCalc the same screens show live data from the header pins.
 
 ### Home screen
 
@@ -72,14 +72,17 @@ cmake -B b && cmake --build b   # Luckfox SDK / Yocto toolchain
 
 ## Install
 
+Connect the PicoCalc to your PC over USB-C. Calculinux shows up as a USB network adapter, and the PicoCalc is at `192.168.7.2`. Root SSH login is disabled, so copy the files as `pico` (password `calc`) and install them as root:
+
 ```
-scp dist/* root@<picocalc-ip>:/tmp/bk/
-ssh root@<picocalc-ip> sh /tmp/bk/install.sh              # then run: benchkit
-ssh root@<picocalc-ip> sh /tmp/bk/install.sh --autostart  # start on tty1 at boot
+scp dist/* pico@192.168.7.2:/tmp/
+ssh pico@192.168.7.2
+su -                                   # password: root
+sh /tmp/install.sh                     # installs /usr/bin/benchkit and the service
+sh /tmp/install.sh --autostart         # also start BenchKit on tty1 at boot
 ```
 
-On Calculinux, root SSH login is disabled and the root filesystem is read-only. Copy the binary as `pico` instead, then install it with `su -`, `mount -o remount,rw /`, `install -m 755 /tmp/benchkit /usr/bin/benchkit` and `mount -o remount,ro /`.
-
+`install.sh` remounts the read-only root filesystem writable for the copy and switches it back to read-only afterwards. With `--autostart`, BenchKit replaces the Calculinux console (`cruft`) on tty1 at boot; when you quit BenchKit, the service starts `cruft` again. To launch BenchKit from the console, run `benchkit-start`. Change both default passwords after the first boot.
 Run it as root. Root is needed for the memory-mapped GPIO sampler and the ICMP socket used by Ping. Over SSH, use `benchkit --tty` to read keys from the terminal while drawing on the PicoCalc screen. `benchkit --list-pins` prints the pin map and how each pin resolved.
 
 ## Controls
@@ -118,6 +121,57 @@ The map is stored in `~/benchkit/pins.conf` and you can edit it. The GPIO explor
 - Without root, the sampler falls back to the GPIO character device at roughly 0.3 MS/s. The app shows which mode it is using.
 - Hardware UART, I2C, SPI, PWM and CAN on header pins need a device-tree overlay that routes them through the RM_IO matrix. Until then, the software paths (bit-banged I2C, software PWM, and capture-based decoders) work on any pin.
 
+## Technical details
+
+### Build and runtime
+
+- One static binary of about 870 KB: C++17, linked against musl for ARMv7 hard-float and tuned for the Cortex-A7 (`zig c++ -target arm-linux-musleabihf -mcpu=cortex_a7 -O2 -static`). It has no runtime dependencies, which is why it runs unchanged on Calculinux, Buildroot and Ubuntu images.
+- It runs as a systemd service (`deploy/benchkit.service`) on tty1, as root, with `HOME=/home/root`. The unit conflicts with `cruft@tty1` and `getty@tty1`, and its `ExecStopPost` starts the Calculinux console again when BenchKit exits.
+- All user files live in the data folder `~/benchkit` (or `$BENCHKIT_DIR`):
+
+| File | Contents |
+|---|---|
+| `pins.conf` | probe pin map: label, GPIO bank, line, note (created on first run) |
+| `adc.conf` | optional names for IIO ADC channels |
+| `settings.conf` | brightness, keyboard light, sound, volume, web remote |
+| `logs/capture-*.vcd`, `.csv` | logic captures (open the VCD files in PulseView or GTKWave) |
+| `logs/datalog-*.csv`, `logs/power.csv` | data logger and power meter recordings |
+| `screenshots/bk-*.bmp` | F5 screenshots |
+| `scripts/` | executables listed by the script runner |
+
+### Display and input
+
+- Every screen is drawn into a 320x320 RGB565 canvas in RAM. On `flush()`, each row is compared with a shadow copy, and only rows that changed are copied into the memory-mapped `/dev/fb0`. Unchanged screens cost no display bandwidth on the SPI panel. 16, 24 and 32 bpp framebuffers are converted on the fly, and the canvas is centred if the panel is larger.
+- The console is switched to graphics mode (`KD_GRAPHICS`) while BenchKit runs, so kernel text doesn't draw over it.
+- Keys come straight from evdev. Every device that looks like a keyboard, or that reports `KEY_POWER`, is opened non-blocking and grabbed (`EVIOCGRAB`), so keys don't leak to the console underneath. USB keyboards plugged in later are picked up within 3 s. `--tty` reads keys from a terminal instead, for use over SSH.
+- The power button arrives as `KEY_POWER` from the keyboard MCU. BenchKit ignores its auto-repeat, opens the Power menu, and powers off or reboots through `systemctl`.
+- Battery and charge state are read every 5 s, and SoC temperature every 1 s, by a background thread; the UI only reads cached values. The battery gauge sits behind the same STM32 I2C link that delivers the keys, so polling it on every frame used to delay keypresses.
+
+### GPIO and the capture engine
+
+- Normal pin access uses the GPIO character device (v2 uAPI): per-line requests with input, pull-up, pull-down, push-pull and open-drain modes, and kernel edge events with nanosecond timestamps (Pin monitor).
+- For captures, the pins are claimed as inputs through the character device so nothing else can drive them. When running as root, the sampler then reads the Rockchip GPIO input register (`EXT_PORT`) directly through `/dev/mem`, which is several times faster than the ioctl path. Without root it falls back to the ioctl path (roughly 0.3 MS/s), and the app shows which mode is active.
+- The sampler thread is pinned to the last CPU core with `SCHED_FIFO` priority 90 for windows up to 0.9 s. During a capture the CPU frequency governor is set to `performance` and restored afterwards, and the event buffer is locked in RAM (`mlock`).
+- The hot loop reads at most two raw 32-bit register words (one per GPIO bank) and compares them with the previous sample. It stores an event only when a level changes, and remaps register bits to channels only after the capture. Timestamps come from the ARM generic timer (`CNTVCT`; its frequency is read from `CNTFRQ` at startup and sets the timestamp resolution), read only on edges and on every 64th idle loop for the window check. The timer is probed at startup with a `SIGILL` guard, with `clock_gettime(CLOCK_MONOTONIC_RAW)` as the fallback.
+- An event is 16 bytes (32-bit level mask plus 64-bit time). The logic scope uses a 2 million event buffer (about 32 MB), and the logic analyzer and frequency counter use 4 million. Because only changes are stored, a quiet signal can be captured for seconds.
+- Triggers (rising, falling or any edge on a chosen channel) are checked in the same loop. If nothing triggers within 150 ms, the logic scope free-runs (AUTO) so the display keeps updating.
+- The protocol decoders (I2C, SPI, UART, 1-Wire, WS2812, IR) work on the captured edge list, so they run on any header pin without device-tree changes.
+
+### Analog, PWM and buses
+
+- ADC channels come from IIO (`/sys/bus/iio/devices/*/in_voltage*_raw` and the matching scale). Each `_raw` file is opened once and read with `pread()` instead of being opened and closed per sample. `sampleBlock()` paces the reads with `CLOCK_MONOTONIC` and reports the rate it actually achieved. The analog scope's trigger, frequency (mean crossings with 10 % hysteresis) and RMS are computed from that block.
+- Software PWM (Header pins, the scope test signal, the signal generator on any pin) is a dedicated thread toggling a GPIO line, practical up to about 5 kHz with some jitter. Hardware PWM channels from `/sys/class/pwm` are used when the device tree routes one to a pin.
+- I2C uses `/dev/i2c-*`, or a bit-banged bus on GP2/GP3 that needs no device-tree changes. SPI uses spidev, and UART uses termios2 (`BOTHER`) for arbitrary baud rates.
+
+### Networking
+
+- The Lyra has no Wi-Fi or Bluetooth. The network tools run over the USB gadget Ethernet link, which is `192.168.7.2` on Calculinux.
+- Ping uses a raw ICMP socket (root). The LAN scanner reads the ARP table and probes common TCP ports. The web remote is a small built-in HTTP server on port 8080 that serves the current frame as BMP and accepts keys from the browser.
+- The status bar link icon checks for an IPv4 address every 2 s (`getifaddrs`).
+
+### Preview harness
+
+- `tools/preview/stub.cpp` compiles the real UI code (`main.cpp`, `ui.cpp`, `pinviz.cpp`, the scope and header tools) for Windows, with the hardware calls stubbed out, and writes every frame to BMP. A scripted key list drives the screens. The screenshots in this README were made this way. The stubs return idle hardware, with no simulated signals.
 ## Layout
 
 - `src/core/`: canvas, font, Arduino-style `String` helpers

@@ -70,7 +70,7 @@ String run(const String &, size_t) { return ""; }
 String setting(const char *, const String &d) { return d; }
 void setSetting(const char *, const String &) {}
 String screenshot() { return ""; }
-String ipAddress() { return "192.168.1.57"; }
+String ipAddress() { return "192.168.7.2"; } // Calculinux USB gadget address
 void injectKey(const Key &) {}
 void releasePins() {}
 void requestQuit() {}
