@@ -82,7 +82,7 @@ void appSysInfo() {
         row("Battery", bp < 0 ? String("unknown") : String(bp) + " %" + (hal::batteryVolts() > 0 ? "  " + String(hal::batteryVolts(), 2) + " V" : String("")) + (hal::charging() ? " charging" : ""));
         row("Uptime", fmtUptime());
         row("IP", hal::ipAddress().isEmpty() ? String("offline") : hal::ipAddress());
-        row("Wi-Fi", hal::wifiInfo().isEmpty() ? String("-") : hal::wifiInfo());
+        { String ip = hal::ipAddress(); row("Network", ip.isEmpty() ? String("no link (USB)") : ip); }
         row("Sampler", gpio::fastInfo());
         row("Probe pins", String(pins::count()) + " from pins.conf");
         row("Web remote", web::running() ? "port " + String(web::port()) : String("off"));

@@ -56,15 +56,16 @@ void statusIcons(int xr) {
         uint16_t bc = hal::charging() ? INFO : pct > 40 ? GOOD : pct > 15 ? WARN : ERR;
         canvas.fillRect(bx + 2, by + 2, std::max(1, 18 * pct / 100), 7, bc);
     } else textAt(bx + 8, by + 2, "?", MUTED, 1);
-    // wifi
-    int wx = bx - 18;
-    bool wifi = !hal::wifiInfo().isEmpty();
-    uint16_t wc = wifi ? INFO : DIM;
-    canvas.fillCircle(wx + 6, by + 10, 1, wc);
-    canvas.drawCircle(wx + 6, by + 10, 4, wc);
-    canvas.drawCircle(wx + 6, by + 10, 8, wc);
-    canvas.fillRect(wx - 3, by + 11, 19, 9, SURFACE);
-    canvas.fillRect(wx - 3, 0, 19, by, SURFACE);
+    // network link (USB gadget Ethernet; the Lyra has no radio). Checked every 2 s.
+    static uint32_t tNet = 0;
+    static bool net = false;
+    if (!tNet || millis() - tNet > 2000) { net = !hal::ipAddress().isEmpty(); tNet = millis(); }
+    int nx = bx - 18;
+    uint16_t nc = net ? INFO : DIM;
+    canvas.drawRect(nx, by + 1, 5, 5, nc);      // two linked nodes
+    canvas.drawRect(nx + 9, by + 5, 5, 5, nc);
+    canvas.drawLine(nx + 4, by + 4, nx + 10, by + 6, nc);
+    if (net) { canvas.fillRect(nx + 1, by + 2, 3, 3, nc); canvas.fillRect(nx + 10, by + 6, 3, 3, nc); }
 }
 
 void header(const char *title, uint16_t accent) {

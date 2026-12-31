@@ -299,7 +299,7 @@ void appOneWireScan() {
 }
 
 // =====================================================================
-// Network <-> UART bridge (ser2net-style raw TCP). Lets a PC talk to the target over Wi-Fi.
+// Network <-> UART bridge (ser2net-style raw TCP). Lets a PC talk to the target over the USB network link.
 void appNetBridge() {
     String dev;
     static uint32_t baud = 115200;

@@ -463,28 +463,6 @@ String ipAddress() {
     freeifaddrs(ifa);
     return r;
 }
-String wifiInfo() {
-    static uint32_t t = 0;
-    static String cache;
-    if (t && millis() - t < 5000) return cache;
-    t = millis();
-    cache = "";
-    String w = readFile("/proc/net/wireless", 2048);
-    int l = w.indexOf('\n', w.indexOf('\n') + 1);
-    if (l < 0 || l + 1 >= w.length()) return cache;
-    String line = w.substring(l + 1);
-    line.trim();
-    int c = line.indexOf(':');
-    if (c < 0) return cache;
-    String ifn = line.substring(0, c);
-    // fields: status link level noise
-    String rest = line.substring(c + 1);
-    rest.trim();
-    float f[3] = {0};
-    sscanf(rest.c_str(), "%*s %f %f %f", &f[0], &f[1], &f[2]);
-    cache = ifn + " " + String((int)f[1]) + "dBm";
-    return cache;
-}
 
 // ------------------------------------------------------------------ global hotkeys
 static void (*powerHandler)() = nullptr;

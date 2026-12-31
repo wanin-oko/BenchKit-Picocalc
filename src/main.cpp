@@ -28,7 +28,7 @@ static const Tool BUS[] = {
     {"I2C registers", "Hex dump, edit, live change highlight", appI2cExplorer},
     {"SPI flash", "JEDEC ID and full chip dump", appSpiFlash},
     {"1-Wire scanner", "w1 devices + DS18B20 temps", appOneWireScan},
-    {"Net-UART bridge", "Raw TCP <-> serial over Wi-Fi", appNetBridge},
+    {"Net-UART bridge", "Raw TCP <-> serial over USB network", appNetBridge},
     {"GPS / NMEA", "Fix, satellites, raw sentences", appGps},
     {"74HC595 tester", "Drive shift register outputs", app595},
     {"USB devices", "Adapters on the Lyra USB host", appUsbDevices},
@@ -57,9 +57,6 @@ static const Tool SIG[] = {
     {"IR transmitter", "NEC codes through LIRC", appIrTx},
 };
 static const Tool NET[] = {
-    {"Wi-Fi scanner", "Networks, channels, security", appWifiScan},
-    {"Wi-Fi link", "Signal and throughput graphs", appWifiMon},
-    {"BLE scanner", "Advertisements, RSSI, names, data", appBle},
     {"LAN scanner", "Hosts, MACs and open ports", appLanScan},
     {"Ping", "Latency graph and packet loss", appPing},
     {"Web remote", "Mirror screen + keys in a browser", appWebRemote},
@@ -154,12 +151,12 @@ static void icon(char id, int cx, int cy, uint16_t c, uint16_t bg) {
                 canvas.drawFastVLine(x + 7, std::min(y1, y2), 13, c);
             }
             break;
-        case 'W':
-            for (int r = 6; r <= 15; r += 4) canvas.drawCircle(cx, cy + 7, r, c);
-            canvas.fillRect(cx - 16, cy + 8, 33, 10, bg);
-            canvas.fillTriangle(cx - 17, cy + 7, cx - 17, cy - 12, cx - 2, cy + 7, bg);
-            canvas.fillTriangle(cx + 17, cy + 7, cx + 17, cy - 12, cx + 2, cy + 7, bg);
-            canvas.fillCircle(cx, cy + 7, 2, c);
+        case 'W': // wired network: three nodes on a bus (USB Ethernet, no radio on the Lyra)
+            canvas.drawRoundRect(cx - 6, cy - 12, 12, 9, 2, c);
+            canvas.drawFastVLine(cx, cy - 3, 6, c);
+            canvas.drawFastHLine(cx - 12, cy + 3, 25, c);
+            canvas.drawFastVLine(cx - 12, cy + 3, 4, c); canvas.drawFastVLine(cx + 12, cy + 3, 4, c);
+            canvas.drawRoundRect(cx - 17, cy + 7, 11, 8, 2, c); canvas.drawRoundRect(cx + 7, cy + 7, 11, 8, 2, c);
             break;
         case 'U':
             canvas.drawRoundRect(cx - 9, cy - 11, 18, 22, 2, c); canvas.drawRect(cx - 6, cy - 8, 12, 5, c);

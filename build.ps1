@@ -3,7 +3,7 @@
 # musl, so the binary runs on Calculinux, LyraCalc OS, Buildroot and Ubuntu.
 #   .\build.ps1            -> dist\benchkit
 #   $env:ZIG = "C:\path\zig.exe"; .\build.ps1
-param([string]$Version = "2.2.0")
+param([string]$Version = "2.5.0")
 $ErrorActionPreference = "Continue"
 $zig = if ($env:ZIG) { $env:ZIG } elseif (Get-Command zig -ErrorAction SilentlyContinue) { "zig" } else { "$env:USERPROFILE\tools\zig-windows-x86_64-0.13.0\zig.exe" }
 Set-Location $PSScriptRoot

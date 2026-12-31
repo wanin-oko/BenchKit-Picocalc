@@ -5,14 +5,14 @@ BenchKit rewritten for a ClockworkPi PicoCalc with a Luckfox Lyra (RK3506G2) ins
 
 ## Feature tour
 
-The screenshots below come from the desktop preview harness in `tools/preview/` (BenchKit 2.4.0). That harness has no hardware attached, so input pins read flat LOW, captures are empty and the IP and battery values are placeholders. On the PicoCalc the same screens show live data from the header pins.
+The screenshots below come from the desktop preview harness in `tools/preview/` (BenchKit 2.5.0). That harness has no hardware attached, so input pins read flat LOW, captures are empty and the IP and battery values are placeholders. On the PicoCalc the same screens show live data from the header pins.
 
 ### Home screen
 
 ![Home screen with tiles, status card and the Pin I/O side panel](docs/img/home.png)
 
 - Eight category tiles in three columns. Arrow keys move, Enter or `1`-`8` opens a category, and Esc opens the Power menu.
-- The status card shows the IP address, battery level (a `+` means charging), SoC temperature, the number of probe pins, the sampler mode (`mmap fast` when running as root) and the web remote state.
+- The status card shows the IP address, battery level (a `+` means charging), SoC temperature, the number of probe pins, the sampler mode (`mmap fast` when running as root) and the web remote state. The link icon in the status bar lights up when the USB network link has an address.
 - The **Pin I/O** panel on the right shows every probe pin live. Each row has the pin name, its mode, a level LED and a trace of about the last 5 seconds. The header strip below it shows all pins at once, and the top line counts the pins that toggled recently. While the home screen is open the pins are held as plain inputs (no pull-ups, nothing driven), and they are released before any tool opens. A pin the kernel already uses shows as `busy`.
 - Battery and temperature are read in the background every few seconds. On the PicoCalc the battery gauge is behind the same I2C link as the keyboard, so reading it on every frame used to make keys lag.
 
@@ -80,7 +80,7 @@ ssh root@<picocalc-ip> sh /tmp/bk/install.sh --autostart  # start on tty1 at boo
 
 On Calculinux, root SSH login is disabled and the root filesystem is read-only. Copy the binary as `pico` instead, then install it with `su -`, `mount -o remount,rw /`, `install -m 755 /tmp/benchkit /usr/bin/benchkit` and `mount -o remount,ro /`.
 
-Run it as root. Root is needed for the memory-mapped GPIO sampler, Wi-Fi scans, raw HCI and the ICMP socket. Over SSH, use `benchkit --tty` to read keys from the terminal while drawing on the PicoCalc screen. `benchkit --list-pins` prints the pin map and how each pin resolved.
+Run it as root. Root is needed for the memory-mapped GPIO sampler and the ICMP socket used by Ping. Over SSH, use `benchkit --tty` to read keys from the terminal while drawing on the PicoCalc screen. `benchkit --list-pins` prints the pin map and how each pin resolved.
 
 ## Controls
 
@@ -107,10 +107,10 @@ The map is stored in `~/benchkit/pins.conf` and you can edit it. The GPIO explor
 ## What is new compared with the Cardputer version
 
 - Capture engine: a sampler thread runs on its own Cortex-A7 core with real-time priority. As root it reads the GPIO input registers through `/dev/mem`. Captures can hold up to 4 million edges (the Cardputer held 6,000) and last for seconds instead of 120 ms. The logic analyzer has edge triggers, cursors, an in-place decoder, and exports VCD files that open in PulseView.
-- Larger screen: layouts are redrawn for the 320x320 panel. There is a status bar with a clock, battery and Wi-Fi indicator, plus a status panel on the home screen.
+- Larger screen: layouts are redrawn for the 320x320 panel. There is a status bar with a clock, a battery gauge and a network-link indicator (lit when the USB network has an IP address), plus a status panel on the home screen.
 - Kernel interfaces: I2C uses `/dev/i2c-*`, plus a bit-banged bus on GP2/GP3 that works without any device-tree changes. SPI uses spidev, UART uses any tty at any baud (termios2), PWM uses sysfs, ADC uses IIO, CAN uses SocketCAN, IR uses LIRC, 1-Wire uses w1, and pin activity uses kernel edge events with nanosecond timestamps.
 - New tools: I2C register explorer, SPI flash ID and dump, network-to-UART bridge (raw TCP), USB device list, INA219/INA226 power meter with mWh/mAh, multi-source data logger, digital scope, GPIO explorer, CPU and process monitor, shell, and a script runner (`~/benchkit/scripts`).
-- Network (with a USB Wi-Fi or Bluetooth dongle): Wi-Fi scanner with channel use, link monitor, BLE scanner over raw HCI, LAN host and port scanner, ping graph, and a web remote at `http://<ip>:8080`. The web remote shows a live mirror of the screen, takes keyboard input from your PC, and lets you download logs.
+- Network: the Lyra has no Wi-Fi or Bluetooth, so these tools use the USB network link (the USB-C gadget connection, `192.168.7.2` on Calculinux, which your PC sees as a network adapter). There is a LAN host and port scanner, a ping graph, a network-to-UART bridge (raw TCP), and a web remote at `http://192.168.7.2:8080`. The web remote shows a live mirror of the screen, takes keyboard input from your PC, and lets you download logs.
 
 ## Hardware notes
 

@@ -14,7 +14,10 @@ static String dd = "preview_out";
 void initDataDir() {}
 bool begin(int, char **) { canvas.create(320, 320); return true; }
 void end() {}
-Key poll() { if (script.empty()) { Key k; k.code = K_BACK; return k; } Key k = script.front(); script.pop_front(); return k; }
+static bool savedFinal = false;
+void flush();
+std::vector<uint8_t> frameBMP();
+Key poll() { if (script.empty()) { if (!savedFinal) { savedFinal = true; auto b = frameBMP(); FILE *f = fopen("preview_out/final.bmp", "wb"); if (f) { fwrite(b.data(), 1, b.size(), f); fclose(f); } } Key k; k.code = K_BACK; return k; } Key k = script.front(); script.pop_front(); return k; }
 Key waitKey(uint32_t) { return poll(); }
 bool quitRequested() { return script.empty(); }
 std::vector<uint8_t> frameBMP() {
@@ -68,7 +71,6 @@ String setting(const char *, const String &d) { return d; }
 void setSetting(const char *, const String &) {}
 String screenshot() { return ""; }
 String ipAddress() { return "192.168.1.57"; }
-String wifiInfo() { return "wlan0 -54dBm"; }
 void injectKey(const Key &) {}
 void releasePins() {}
 void requestQuit() {}
@@ -103,7 +105,12 @@ bool read(int p) {
 }
 namespace pwm { bool softStart(int, double, double) { return true; } void softUpdate(double, double) {} void softStop() {} }
 void noHardware(const char *, uint16_t, const std::vector<String> &) {}
-bool assignPins(const char *, uint16_t, const char *const *, int *p, int n, bool) { for (int i = 1; i < n; i++) p[i] = -1; return true; } // preview: single lane
+bool assignPins(const char *, uint16_t, const char *const *, int *p, int n, bool) {
+#ifdef PREVIEW_ONE_LANE
+    for (int i = 1; i < n; i++) p[i] = -1;
+#endif
+    return true;
+}
 namespace cap {
 std::vector<Ev> buf; size_t count = 0; bool overflow = false, aborted = false; double sampleRate = 0; std::vector<int> chPins;
 size_t capture(const std::vector<int> &, const Opts &) { return 0; } // no hardware: nothing captured
@@ -148,13 +155,15 @@ STUB(appProtoHub) STUB(appUartTerm) STUB(appBaud) STUB(appI2cScan) STUB(appI2cEx
 STUB(appVolt) STUB(appOhm) STUB(appCap) STUB(appCont) STUB(appFreq) STUB(appPower) STUB(appLogger)
 STUB(appPinMon) STUB(appGpioExplorer)
 STUB(appSigGen) STUB(appServo) STUB(appMotor) STUB(appStepper) STUB(appIrTx)
-STUB(appWifiScan) STUB(appWifiMon) STUB(appBle) STUB(appLanScan) STUB(appPing) STUB(appWebRemote)
+STUB(appLanScan) STUB(appPing) STUB(appWebRemote)
 STUB(appCalc) STUB(appFiles) STUB(appPinout) STUB(appShell) STUB(appScripts) STUB(appSettings) STUB(appSysInfo) STUB(appTop)
 
 static Key K(uint8_t c, char ch = 0) { Key k; k.code = c; k.ch = ch; return k; }
 int benchkit_main(int argc, char **argv);
 int main(int argc, char **argv) {
     // home, move right, open Bus tools, move down twice, open tool, back to home
-    script.clear(); script.push_back(Key()); script.push_back(Key());
+    script.clear();
+#include "script.inc"
+
     return benchkit_main(argc, argv);
 }

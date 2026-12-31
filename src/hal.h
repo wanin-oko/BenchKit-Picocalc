@@ -74,7 +74,6 @@ void setSetting(const char *k, const String &v);
 
 String screenshot(); // saves BMP, returns path or ""
 String ipAddress();  // first non-loopback IPv4
-String wifiInfo();   // "ssid -54dBm" or ""
 
 // remote frame/keys for the web dashboard
 void injectKey(const Key &k);

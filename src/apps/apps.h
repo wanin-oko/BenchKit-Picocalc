@@ -61,9 +61,6 @@ void appMotor();
 void appStepper();
 void appIrTx();
 // ---- network ----
-void appWifiScan();
-void appWifiMon();
-void appBle();
 void appLanScan();
 void appPing();
 void appWebRemote();
